@@ -1,10 +1,14 @@
 # PR to Prod
 
-Track pull requests from review and CI through merge and deployment in one GitHub.com repository. The dashboard supports English and Chinese.
+See which pull requests are blocked, which have reached production, and how long deployment took after merge. This read-only dashboard combines GitHub reviews, CI checks and deployment records for one repository.
+
+![PR to Prod dashboard showing a failed check, a deployment in progress, a failed deployment and a successful release](docs/dashboard.jpg)
+
+*In the demo, PR #426 passed CI but failed during deployment. PR #425 reached production seven minutes after merge.*
 
 ## Try the demo
 
-Double-click `index.html` to open a synthetic project in your browser. The demo works offline without a GitHub account. Filter by status, search for a PR, then expand its row to inspect the checks and deployment details. The six confirmed deployments in the demo have a median time after merge of 10 minutes.
+[Download the project ZIP](https://github.com/crackerPioneer/pr-to-prod/archive/refs/heads/main.zip), unzip it and double-click `index.html`. The sample runs offline in English or Chinese without a GitHub account. Select **Needs attention** to find failures or open a row to inspect the timeline.
 
 ## Use your own repository
 
