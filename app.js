@@ -4,7 +4,8 @@ const el = id => document.getElementById(id);
 const local = document.documentElement.hasAttribute("data-watch");
 let zh = navigator.language.startsWith("zh");
 let data, source = local ? "watch" : "demo", problem = "", tab = "all";
-let expanded = new Set();
+const expanded = new Set();
+let view = "global", stats = false;
 const t = (en, cn) => zh ? cn : en;
 const esc = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const when = date => date ? new Date(date).toLocaleString(zh ? "zh-CN" : "en-GB", {
@@ -34,9 +35,12 @@ function options() {
 }
 
 function render() {
+  document.documentElement.dataset.view = view;
+  el("command").placeholder = t("/global   /ci   /release   /stats   /find <query>","/global 总览   /ci   /release 发布   /stats 统计   /find 搜索");
+  el("command").setAttribute("aria-label",t("Dashboard command","看板命令"));
   document.documentElement.lang = zh ? "zh-CN" : "en";
   el("lang").textContent = t("中文","English");
-  el("label").textContent = t("Release overview","发布概览");
+
   el("open").textContent = t("Import JSON","导入 JSON");
   el("reset").hidden = source !== "file";
   el("reset").textContent = local ? t("Resume watch","恢复监控") : t("Demo","示例");
@@ -55,21 +59,21 @@ function render() {
   el("info").textContent = data.environment + "   ·   " + t("Snapshot ","快照时间 ") +
     new Date(data.generatedAt).toLocaleString(zh ? "zh-CN" : "en-GB") +
     "   ·   " + t("Local time","当地时间");
-  const prs = data.pullRequests;
-  const groups = options();
-  const counts = groups.map(g => prs.filter(g[2]).length);
-  const stats = [
-    [t("Pull requests","拉取请求"),prs.length,t("Latest updates","最近更新"),""],
-    [t("Open","待合并"),counts[1], prs.filter(p=>open(p)&&blocked(p)).length + t(" blocked by CI or review"," 条 CI 或评审未过"),"note"],
-    [t("Deployed","已上线"),counts[3],counts[2]+t(" merged without success"," 条合并后未确认上线"),"good"],
-    [t("Median time to deploy","上线耗时中位数"),elapsed(Model.median(prs)),t("Merge to first success","合并至首次成功部署"),""]
+  const tabs = [
+    ["global",t("Global progress","全局进度"),t("Global stats","全局统计")],
+    ["ci",t("CI progress","CI 进度"),t("CI stats","CI 统计")],
+    ["release",t("Release progress","发布进度"),t("Release stats","发布统计")]
   ];
-  el("stats").innerHTML = stats.map(([label,value,sub,cls]) =>
-    '<div class="stat"><b>'+label+'</b><strong class="'+cls+'">'+value+'</strong><span>'+sub+'</span></div>').join("");
-  el("strip").innerHTML = groups.slice(1,4).map(([key],i) => counts[i+1] ?
-    '<div class="'+key+'" style="flex:'+counts[i+1]+'"></div>' : "").join("");
-  el("filters").innerHTML = groups.map(([key,label],i) =>
-    '<button data-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+label+' · '+counts[i]+'</button>').join("");
+  el("tabs").innerHTML = tabs.map(([key,progress,metric]) => [progress,metric].map((title,i) =>
+    '<button data-view="'+key+'" data-stats="'+i+'" aria-pressed="'+(key===view && Boolean(i)===stats)+'">'+title+'</button>'
+  ).join("")).join("");
+  const prs = data.pullRequests;
+  const colors = ["light","cyan","violet","green","red"];
+  el("filters").innerHTML = options().map(([key,label,test],i) =>
+    '<button data-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+label+' <b class="'+colors[i]+'">'+
+    prs.filter(test).length+'</b></button>').join("") +
+    (tab==="active" ? '<button data-tab="all" aria-pressed="true">'+t("In progress ×","进行中 ×")+'</button>' : "") +
+    '<span class="median">'+t("Merge → deploy P50","合并 → 上线 P50")+'<b class="green">'+elapsed(Model.median(prs))+'</b></span>';
   el("search").placeholder = t("Search PR or author","搜索 PR 或作者");
   el("search").setAttribute("aria-label",el("search").placeholder);
   const sort = el("sort").value || "updated";
@@ -77,8 +81,7 @@ function render() {
   el("sort").innerHTML = '<option value="updated">'+t("Latest first","最近更新")+'</option><option value="slow">'+
     t("Longest deploy","耗时最长")+'</option>';
   el("sort").value = sort;
-  el("head").innerHTML = "<tr>"+[t("Pull request","拉取请求"),t("Review","评审"),"CI",
-    t("Deployment","部署"),t("Merge → deploy","合并至部署")].map(x=>"<th>"+x+"</th>").join("")+"</tr>";
+  el("sort").hidden = stats;
   renderRows();
 }
 
@@ -88,60 +91,171 @@ function detail(p) {
   const c = p.checks;
   const link = source === "demo" ? "" : '<a class="textlink" target="_blank" rel="noopener noreferrer" href="https://github.com/'+
     data.repository+'/pull/'+p.number+'">'+t("View PR on GitHub ↗","在 GitHub 查看 ↗")+'</a>';
-  return '<tr class="detail"><td colspan="5"><code>'+esc(p.branch || "—")+' · '+
+  return '<tr class="detail"><td colspan="7"><code>'+esc(p.branch || "—")+' · '+
     t("Merge SHA ","合并提交 ")+esc(p.mergeSha || "—")+'</code><div class="track">'+
     steps.map(([label,date])=>'<div class="'+(date?"done":"")+'"><strong>'+label+'</strong>'+when(date)+'</div>').join("")+
     '</div><div class="group"><span class="muted">'+c.passed+t(" passed, skipped or neutral · "," 通过、跳过或中立 · ")+c.failed+
     t(" failed · "," 失败 · ")+c.pending+t(" pending"," 等待中")+'</span>'+link+'</div></td></tr>';
 }
 
+// Each symbol represents an observed stage, independent of elapsed time.
+function signal(p) {
+  const ci = {PASSING:"cyan",FAILING:"red",PENDING:"cyan partial",UNKNOWN:"off"};
+  const dep = {DEPLOYED:"violet",FAILED:"red",PENDING:"violet partial"};
+  const colors = [ci[p.checks.state], open(p) ? "off" : "amber",
+    dep[p.deployment.state] || "off", deployed(p) ? "green" : "off"];
+  return '<span aria-hidden="true" class="signal">' + colors.map(c=>'<i class="'+c+'"></i>').join("") + '</span>';
+}
+
 function row(p) {
-  const tag = ([label,cls]) => '<span class="tag '+cls+'">'+label+'</span>';
+  const c = p.checks;
   const review = p.isDraft ? t("Draft","草稿") : ({
     APPROVED:t("Approved","已通过"), CHANGES_REQUESTED:t("Changes requested","需修改"),
     REVIEW_REQUIRED:t("Review required","待评审")
   })[p.reviewDecision] || "—";
-  const checks = {PASSING:[t("Passed","通过"),"good"],FAILING:[t("Failed","失败"),"bad"],
-    PENDING:[t("Running","进行中"),"wait"],UNKNOWN:[t("Unknown","未知"),""]};
-  const states = {NOT_MERGED:[t("Not merged","未合并"),""],DEPLOYED:[t("Deployed","已上线"),"good"],
-    FAILED:[t("Failed","失败"),"bad"],PENDING:[t("In progress","部署中"),"note"],
-    UNKNOWN:[t("Unconfirmed","未确认"),"wait"]};
+  const checks = {PASSING:[t("Passed","通过"),"green"],FAILING:[t("Failed","失败"),"red"],
+    PENDING:[t("Running","进行中"),"cyan"],UNKNOWN:[t("Unknown","未知"),"dim"]};
+  const states = {NOT_MERGED:[t("Not merged","未合并"),"dim"],DEPLOYED:[t("Deployed","已上线"),"green"],
+    FAILED:[t("Failed","失败"),"red"],PENDING:[t("Deploying","部署中"),"violet"],
+    UNKNOWN:[t("Unconfirmed","未确认"),"amber"]};
+  const flag = ([label,cls]) => '<span class="state '+cls+'">'+label+'</span>';
   const shown = expanded.has(p.number);
-  return '<tr class="pr" data-id="'+p.number+'" aria-expanded="'+shown+'"><td class="title">'+
-    '<button class="textlink" aria-expanded="'+shown+'">'+esc(p.title)+'</button><div class="muted">'+
-    (shown?"▾ ":"▸ ")+"#"+p.number+" · "+esc(p.author || "—")+" · "+when(p.updatedAt)+'</div></td><td>'+
-    review+'</td><td>'+tag(checks[p.checks.state])+'</td><td>'+tag(states[p.deployment.state])+
-    '</td><td>'+elapsed(Model.duration(p))+'</td></tr>'+(shown ? detail(p) : "");
+  const lead = '<tr class="pr" data-id="'+p.number+'"><td class="id">#'+p.number+
+    '</td><td><button aria-expanded="'+shown+'" title="'+esc(p.title)+'">'+esc(p.title)+'</button></td>'+
+    '<td class="dim">'+esc(p.author || "—")+'</td>';
+  let columns;
+  if (view === "ci") {
+    columns = [esc((p.headSha || "—").slice(0,8)),flag(checks[c.state]),
+      c.total ? c.passed+" / "+c.total : "—",review];
+  } else if (view==="release" || deployed(p)) {
+    columns = ['<span class="violet">'+esc((p.mergeSha || "—").slice(0,8))+'</span>',
+      flag(states[p.deployment.state]),when(p.deployment.deployedAt),elapsed(Model.duration(p))];
+  } else {
+    columns = [review,flag(checks[c.state]),signal(p),flag(states[p.deployment.state])];
+  }
+  return lead+columns.map(v=>'<td>'+v+'</td>').join("")+'</tr>'+(shown ? detail(p) : "");
+}
+
+function block(kind,rows) {
+  const cmd = {
+    watch:["watch",t("Open or awaiting a successful deployment","待合并或尚未确认上线")],
+    live:["live",t("Confirmed deployments","已确认上线")],
+    ci:["ci",t("Checks on the latest PR commit","PR 最新提交的检查")],
+    release:["release",t("Deployment evidence for merged PRs","已合并 PR 的部署记录")]
+  }[kind];
+  const headers = {
+    watch:[t("Review","评审"),"CI",t("Pipeline","进度"),t("Deployment","部署")],
+    ci:["Head SHA","CI",t("Pass¹ / All","通过¹ / 总数"),t("Review","评审")],
+    live:["Merge SHA",t("Deployment","部署"),t("Deployed at","上线时间"),t("Elapsed","耗时")]
+  };
+  const cols = ["PR",t("Title","标题"),t("Author","作者"),...(headers[kind] || headers.live)];
+  const sizes = [7,0,10,15,10,15,11];
+  return '<div class="cmd">prtoprod '+cmd[0]+' <span class="comment"># '+cmd[1]+' ('+rows.length+')</span></div>'+
+    '<div class="scroll"><table><colgroup>'+sizes.map(w=>w?'<col style="width:'+w+'%">':'<col>').join("")+
+    '</colgroup><thead><tr>'+cols.map(label=>'<th scope="col">'+label+'</th>').join("")+
+    '</tr></thead><tbody>'+rows.map(row).join("")+'</tbody></table></div>';
 }
 
 function renderRows() {
-  const search = el("search").value.trim().toLowerCase();
-  const filter = options().find(([key]) => key === tab)[2];
+  if (!data) return;
+  const query = el("search").value.trim().toLowerCase();
+  const filter = tab === "active" ? p=>!deployed(p) : options().find(([key]) => key === tab)[2];
   const rows = data.pullRequests.filter(p => filter(p) &&
-    ["#"+p.number, p.title, p.author, p.branch, p.mergeSha].join(" ").toLowerCase().includes(search));
+    ["#"+p.number, p.title, p.author, p.branch, p.headSha, p.mergeSha].join(" ").toLowerCase().includes(query));
   rows.sort(el("sort").value === "slow" ?
     (a,b) => (Model.duration(b) ?? -1)-(Model.duration(a) ?? -1) :
     (a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
-  el("rows").innerHTML = rows.map(row).join("");
-  el("empty").hidden = !!rows.length;
-  el("empty").textContent = t("No matching pull requests.","没有符合条件的 PR。");
+  let html = "";
+  if (stats) html = '<div class="stats">'+Stats.render(view,rows,zh)+'</div>';
+  else if (view === "global") {
+    const active = rows.filter(p=>!deployed(p)), live = rows.filter(deployed);
+    if (active.length) html += block("watch",active);
+    if (live.length) html += block("live",live);
+    if (active.length) html += '<div class="key">'+t("Pipeline","进度")+' &nbsp; <span class="cyan">■ CI</span>  <span class="amber">■ '+
+      t("Merge","合并")+'</span>  <span class="violet">■ '+t("Deploy","部署")+'</span>  <span class="green">■ '+
+      t("Live","已上线")+'</span>  <span class="red">■ '+t("Failure","失败")+'</span></div>';
+  } else {
+    const set = view === "release" ? rows.filter(p=>!open(p)) : rows;
+    if (set.length) {
+      html = block(view,set);
+      if (view === "ci") html += '<div class="key">'+t("¹ Includes skipped and neutral checks.","¹ 包含跳过或中立的检查。")+'</div>';
+    }
+  }
+  if (!html) html = '<div class="empty">'+t("No matching PRs in this view. Try /clear.","当前视图无匹配项。输入 /clear 清除筛选。")+'</div>';
+  el("output").innerHTML = html + '<div class="end" aria-hidden="true">$ <i class="cursor"></i></div>';
 }
 
-el("filters").onclick = e => {
-  if (e.target.dataset.tab) {
-    tab = e.target.dataset.tab;
-    for (const button of el("filters").children) button.setAttribute("aria-pressed",button === e.target);
-    renderRows();
-  }
+function selectView(next,showStats) {
+  view = next;
+  stats = showStats;
+  tab = "all";
+  render();
+}
+el("tabs").onclick = e => {
+  const b=e.target.closest("button");
+  if (b) selectView(b.dataset.view, b.dataset.stats === "1");
 };
-el("rows").onclick = e => {
+el("filters").onclick = e => {
+  const b=e.target.closest("button");
+  if (!b) return;
+  tab=b.dataset.tab;
+  if (view==="release" && tab==="open") view="global";
+  render();
+};
+el("output").onclick = e => {
   const tr = e.target.closest(".pr");
   if (!tr) return;
   const n = Number(tr.dataset.id);
   if (expanded.has(n)) expanded.delete(n); else expanded.add(n);
   renderRows();
-  if (!e.detail) el("rows").querySelector('[data-id="'+n+'"] button').focus();
+  if (!e.detail) el("output").querySelector('[data-id="'+n+'"] button').focus();
 };
+
+// A local dashboard prompt. Commands only change the view or open the file picker.
+function execute(value) {
+  const [name,...rest] = value.trim().replace(/^\/?(?:prtoprod\s+)?/i,"").split(/\s+/);
+  const out=el("feedback");
+  out.textContent="";
+  switch(name.toLowerCase()) {
+    case "ci": case "release": case "global":
+      return selectView(name.toLowerCase(),rest.includes("--stats"));
+    case "stats": return selectView(view,!stats);
+    case "lang": return el("lang").click();
+    case "import": return el("open").click();
+    case "watch":
+      view="global"; stats=false; tab="active";
+      el("search").value="";
+      return render();
+    case "clear": case "status": case "live": case "issues":
+      tab=({live:"deployed",issues:"issues"})[name.toLowerCase()] || "all";
+      view="global";stats=false;
+      el("search").value="";
+      el("sort").value="updated";
+      expanded.clear();
+      return render();
+    case "find":
+      el("search").value=rest.join(" ");
+      renderRows();
+      if(!rest.length) el("search").focus();
+      return;
+    case "help": case "":
+      out.textContent=t("Views   /global   /ci   /release   /stats\nFilter  /find <PR, author or SHA>   /live   /issues   /clear\nTools   /lang   /import   ·   Esc closes help",
+        "页面   /global 总览   /ci 持续集成   /release 发布   /stats 切换统计\n筛选   /find <PR、作者或 SHA>   /live 已上线   /issues 异常   /clear 清除\n工具   /lang 切换语言   /import 导入   ·   Esc 关闭帮助");
+      return;
+    default: out.textContent=t("Unknown command. Try /help.","未知命令。输入 /help 查看帮助。");
+  }
+}
+el("prompt").onsubmit=e=>{e.preventDefault();execute(el("command").value);el("command").value="";};
+el("help").onclick=()=>{if(el("feedback").textContent)el("feedback").textContent="";else execute("/help");};
+document.addEventListener("keydown",e=>{
+  if (e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key==="Escape") {
+    el("feedback").textContent="";
+    el("command").value="";
+  } else if (e.key==="/" && !e.target.matches("input,select,textarea")) {
+    e.preventDefault();el("command").focus();el("command").value="/";
+  }
+});
 el("lang").onclick = () => { zh = !zh; render(); };
 el("search").oninput = el("sort").onchange = renderRows;
 el("open").onclick = () => el("file").click();
@@ -151,6 +265,7 @@ function changeSource(mode, snapshot) {
   data = snapshot;
   tab = "all";
   expanded.clear();
+  el("feedback").textContent = "";
   el("search").value = "";
   el("sort").value = "updated";
   problem = "";

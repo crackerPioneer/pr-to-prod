@@ -2,13 +2,24 @@
 
 See which pull requests are blocked, which have reached production, and how long deployment took after merge. This read-only dashboard combines GitHub reviews, CI checks and deployment records for one repository.
 
-![PR to Prod dashboard showing a failed check, a deployment in progress, a failed deployment and a successful release](docs/dashboard.jpg)
+![PR to Prod terminal showing a failed check, a deployment in progress, a failed deployment and a successful release](docs/terminal.jpg)
 
 *In the demo, PR #426 passed CI but failed during deployment. PR #425 reached production seven minutes after merge.*
+
+<details>
+<summary>See deployment outcomes and latency percentiles</summary>
+
+![Release statistics for nine merged PRs with six confirmed deployments](docs/release.jpg)
+
+</details>
 
 ## Try the demo
 
 [Download the project ZIP](https://github.com/crackerPioneer/pr-to-prod/archive/refs/heads/main.zip), unzip it and double-click `index.html`. The sample runs offline in English or Chinese without a GitHub account. Select **Needs attention** to find failures or open a row to inspect the timeline.
+
+Press `/` to focus the dashboard prompt. Type `/ci` to inspect checks, `/release --stats` to see deployment timing, or `/global` to return to the overview. Try `/find 425` and `/clear`. The prompt only controls this page and has no access to a system shell.
+
+The global, CI and release views each have a progress tab and a statistics tab. The status line summarizes the full snapshot. Search and status filters narrow the output below it. Timing percentiles use linear interpolation between ordered samples.
 
 ## Use your own repository
 
@@ -48,9 +59,9 @@ Watch mode listens only on `127.0.0.1` and serves the dashboard files and in-mem
 
 ## Tests
 
-The Python tests mock GitHub and exercise the server over loopback. The model tests require Node.js 18 or newer. Neither suite needs a GitHub account.
+The Python tests mock GitHub and exercise the server over loopback. The model and statistics tests require Node.js 18 or newer. Neither suite needs a GitHub account.
 
 ```sh
 python3 -B -m unittest test_collect test_watch
-node --test test_model.cjs
+node --test test_model.cjs test_stats.cjs
 ```

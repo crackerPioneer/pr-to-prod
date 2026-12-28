@@ -103,7 +103,7 @@ class WatchTests(unittest.TestCase):
         file.is_symlink.return_value = False
         file.is_file.return_value = True
         file.read_bytes.return_value = b"demo"
-        for path in ("/", "/index.html", "/style.css", "/app.js", "/model.js"):
+        for path in ("/", "/index.html", "/style.css", "/app.js", "/model.js", "/stats.js"):
             self.assertEqual(self.request(path), (200, b"demo"))
             root.__truediv__.assert_called_with(path[1:] or "index.html")
         file.is_symlink.return_value = True

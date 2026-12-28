@@ -4,40 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>PR to Prod</title>
+  <title>PR → Prod</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="model.js"></script>
+  <script defer src="stats.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-  <div class="brand">
-    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-width="2.6">
-      <path stroke="#c5baff" d="M6 24V9m0 14c0-10 18 0 18-13M17 10l7-7 7 7"/>
-      <circle cx="6" cy="7" r="3.5" fill="#b4a2ff"/><circle cx="6" cy="25" r="4.5" fill="#63e6bc"/>
-    </svg>PR to Prod
-  </div>
-  <div class="group">
-    <button id="lang"></button><button id="reset" hidden></button>
-    <button class="primary" id="open"></button><input hidden type="file" id="file" accept=".json,application/json">
-  </div>
-</div></header>
-<main class="wrap">
-  <div class="intro">
-    <div><div class="eyebrow" id="label"></div><h1 id="repo">PR to Prod</h1><p id="info"></p></div>
-    <span id="mode" class="tag note"></span>
+<main>
+  <div class="top">
+    <header>
+      <div class="brand">
+        <h1>PR → Prod</h1>
+        <div class="actions">
+          <button id="lang"></button><button id="reset" hidden></button>
+          <button id="open"></button><input hidden type="file" id="file" accept=".json,application/json">
+        </div>
+      </div>
+      <div class="status"><b id="mode"></b><span id="repo"></span><span id="info"></span></div>
+      <form id="prompt">
+        <label for="command">$</label><i class="cursor" aria-hidden="true"></i>
+        <input id="command" spellcheck="false" autocomplete="off" autocapitalize="off">
+        <button type="button" id="help">/help</button>
+      </form>
+      <output id="feedback"></output>
+    </header>
+    <nav id="tabs"></nav>
   </div>
   <aside role="status" id="notice"></aside>
   <div id="board" hidden>
-    <section class="panel"><div class="metrics" id="stats"></div><div class="pipeline" id="strip" aria-hidden="true"></div></section>
-    <section class="panel">
-      <div class="toolbar">
-        <div class="chips" id="filters"></div>
-        <div class="group"><input id="search" type="search"><select id="sort"></select></div>
+    <section id="summary">
+      <div class="tools">
+        <div class="cmd">prtoprod status</div>
+        <div class="actions"><input id="search" type="search"><select id="sort"></select></div>
       </div>
-      <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
-      <div id="empty" class="empty" hidden></div>
+      <div id="filters"></div>
     </section>
+    <section id="output"></section>
   </div>
   <footer id="footer"></footer>
 </main>
