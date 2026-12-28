@@ -1,0 +1,117 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --bg: #f6f7fb; --ink: #192139; --soft: #606c83; --line: #dfe4ed;
+  --accent: #5038be; --tint: #f0edff; --deep: #161d36;
+  --green:#087556; --red:#b0373f; --amber:#905605;
+  font: 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color:var(--ink); background:var(--bg); font-variant-numeric:tabular-nums;
+}
+body,h1,h2,p {margin:0}
+.wrap {width:min(1180px,93%); margin-inline:auto}
+header {background:var(--deep);color:white}
+header .wrap, .bar, .toolbar, .intro, .brand, .group {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .wrap, .bar, .toolbar, .intro {justify-content:space-between}
+header .wrap {min-height:68px;padding:12px 0}
+.brand {font-size:18px;font-weight:700;letter-spacing:-.6px;gap:10px}
+.brand svg {width:31px;height:31px}
+button, input, select, .button {font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;padding:8px 13px;min-height:38px}
+button, select, .button, summary {cursor:pointer}
+button,.button {font-weight:550;text-decoration:none}
+button:hover,select:hover,.button:hover {border-color:var(--accent)}
+button:disabled {cursor:default;opacity:.45}
+:focus-visible {outline:3px solid #70aff9;outline-offset:2px}
+header button,header .button {color:#f9faff;background:transparent;border-color:#ffffff45;font-size:13px}
+header button:hover,header .button:hover {border-color:white;background:#ffffff17}
+header .primary {background:white;color:var(--deep);border-color:white}
+header .primary:hover {color:white;background:var(--accent)}
+main.wrap {padding:35px 0 50px}
+h1 {font-size:clamp(26px,3.3vw,36px);font-weight:650;letter-spacing:-1.3px;line-height:1.25;overflow-wrap:anywhere}
+h2 {font-size:17px;letter-spacing:-.35px;font-weight:650}
+.intro {margin-bottom:24px;align-items:flex-end}
+.intro p,.muted,footer {color:var(--soft);font-size:13px}
+.intro p {margin-top:7px}
+.eyebrow {font-weight:700;font-size:11px;letter-spacing:1.35px;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.panel {border:1px solid var(--line);border-radius:13px;background:white;box-shadow:0 2px 4px #17203904;overflow:hidden;margin-bottom:20px}
+.metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat {padding:21px 23px;border-left:1px solid var(--line)}
+.stat:first-child {border:none}
+.stat strong {display:block; font-size:clamp(23px,2.3vw,32px); letter-spacing:-1px; line-height:1.25;margin:8px 0;overflow-wrap:anywhere;font-weight:620}
+.stat span {font-size:13px;color:var(--soft)}
+.stat b {font-size:13px;font-weight:600}
+.bar,.toolbar {padding:18px 22px;gap:12px}
+.group {gap:8px}
+.toolbar {border-bottom:1px solid var(--line)}
+input[type=search] {width:224px;max-width:100%;background:var(--bg)}
+.chips {display:flex;gap:4px;flex-wrap:wrap}
+.chips button {padding:6px 11px;min-height:34px;border:0;background:transparent;color:var(--soft);font-size:13px}
+.chips button:hover {background:var(--bg)}
+.chips button[aria-pressed=true] {background:var(--tint);color:var(--accent)}
+.scroll {overflow:auto}
+table {width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}
+th, td {padding:14px 15px;border-bottom:1px solid #e9ecf1}
+th {background:#fafbfc;font-size:12px;font-weight:600;color:var(--soft);padding-block:10px}
+th:first-child,td:first-child {padding-left:22px}
+th:last-child,td:last-child {padding-right:22px}
+tr:last-child td {border-bottom:0}
+tbody tr:hover {background:#fafbfc}
+.tag {font-weight:550;font-size:12px;padding:4px 9px;display:inline-flex;gap:6px;align-items:center;border-radius:6px;background:#eff2f6;color:#526074}
+.tag:before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.good {color:var(--green)}
+.bad {color:var(--red)}
+.wait {color:var(--amber)}
+.note {color:var(--accent)}
+.tag.good {background:#e2f6ed}
+.tag.bad {background:#ffedee}
+.tag.wait {background:#fff3da}
+.tag.note {background:var(--tint)}
+.empty {padding:42px;text-align:center;color:var(--soft)}
+.textlink {padding:0;border:none;background:none;color:var(--accent);min-height:0;text-decoration:none;font-weight:600}
+.textlink:hover {text-decoration:underline}
+footer {line-height:1.8;overflow-wrap:anywhere}
+aside {margin:0 0 18px;padding:13px 18px;background:#fff6e7;color:#794802;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:9px}
+aside:empty {display:none}
+code {font:12px ui-monospace,"SFMono-Regular",monospace}
+[hidden] {display:none!important}
+@media(max-width:830px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat:nth-child(3){border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .stat,.bar,.toolbar{padding:15px}
+  main.wrap{padding-top:22px}
+  .intro{margin-bottom:16px}
+}
+@media(max-width:540px){
+  .brand {font-size:16px}
+  .brand svg {width:25px;height:25px}
+  header .group{gap:5px}
+  header button,header .button{padding:6px 8px;min-height:32px;font-size:12px}
+  .toolbar input[type=search]{width:100%}
+  .toolbar .group{width:100%;align-items:stretch}
+  .group select {min-width:0;flex:1}
+  .stat span{font-size:12px}
+  .stat {padding:13px}
+  .chips button{padding:6px 9px}
+  .intro{align-items:flex-start}
+}
+
+.pipeline {display:flex;gap:3px;height:6px}
+.pipeline div {background:var(--accent)}
+.pipeline .open {background:#9384e7}
+.pipeline .merged {background:#efb254}
+.pipeline .deployed {background:#26b489}
+.title {white-space:normal;overflow-wrap:anywhere;min-width:230px;max-width:440px;font-size:14px;font-weight:600}
+.pr {cursor:pointer}
+.pr button {color:var(--ink);text-align:left}
+.pr .muted {font-size:12px;margin-top:3px}
+.pr[aria-expanded=true],.detail,.detail:hover {background:#f8f8ff}
+.detail td {padding:15px 23px 20px}
+.track {display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:12px 0 16px}
+.track div {border-top:2px solid #d5dbe8;padding:10px 0 0}
+.track .done {border-color:#44b794}
+.track strong {display:block}
+#mode {margin-left:5px}
+#notice {max-height:130px;overflow:auto}
+#info {overflow-wrap:anywhere}
+#repo {word-break:break-word}
+#sort {max-width:100%}

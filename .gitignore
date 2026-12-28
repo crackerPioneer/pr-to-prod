@@ -1,0 +1,19 @@
+# Local snapshots, exports and credentials
+*.json
+*.jsonl
+*.csv
+*.tsv
+*.xlsx
+*.db*
+*.sqlite*
+.env*
+*.pem
+*.log
+*.pid
+.DS_Store
+__pycache__/
+*.py[cod]
+node_modules/
+.venv/
+dist/
+coverage/
